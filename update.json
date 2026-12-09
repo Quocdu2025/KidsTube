@@ -1,6 +1,6 @@
 {
-    "versionCode":  5,
-    "versionName":  "1.4",
-    "apk":  "https://github.com/Quocdu2025/KidsTube/releases/download/v1.4/KidsTube.apk",
-    "notes":  "Thêm nút xoay ngang toàn màn hình khi xem video (dùng được cả khi máy bật khóa xoay). Nút nhỏ hơn trên điện thoại."
+    "versionCode":  6,
+    "versionName":  "1.5",
+    "apk":  "https://github.com/Quocdu2025/KidsTube/releases/download/v1.5/KidsTube.apk",
+    "notes":  "Sửa lỗi giao diện khi điện thoại dựng dọc: bàn phím PIN bị tràn, màn hình tìm kiếm bị lệch."
 }

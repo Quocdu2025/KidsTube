@@ -106,6 +106,58 @@ class Store(ctx: Context) {
         get() = p.getBoolean("noLive", true)
         set(v) = p.edit().putBoolean("noLive", v).apply()
 
+    // ---------- Ẩn kênh, giới hạn phút mỗi ngày ----------
+
+    /** Kênh bố mẹ tạm ẩn (vẫn giữ trong danh sách). */
+    var hiddenSources: Set<String>
+        get() = p.getStringSet("hiddenSrc", emptySet())!!.toSet()
+        set(v) = p.edit().putStringSet("hiddenSrc", v).apply()
+
+    /** Giới hạn phút mỗi ngày của từng kênh (0 / không có = không giới hạn). */
+    private fun intMap(name: String): MutableMap<String, Int> {
+        val o = try { JSONObject(p.getString(name, "{}")!!) } catch (e: Exception) { JSONObject() }
+        return o.keys().asSequence().associateWith { o.optInt(it) }.toMutableMap()
+    }
+    private fun saveMap(name: String, m: Map<String, Int>) =
+        p.edit().putString(name, JSONObject(m.filterValues { it > 0 }).toString()).apply()
+
+    fun limitOf(key: String) = intMap("limits")[key] ?: 0
+    fun setLimit(key: String, minutes: Int) = saveMap("limits", intMap("limits").apply { put(key, minutes) })
+
+    /** Số giây đã xem hôm nay + số phút bố mẹ cho thêm hôm nay. Sang ngày mới tự về 0. */
+    private fun today() = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+    private fun dayMap(name: String): MutableMap<String, Int> {
+        if (p.getString("usageDay", "") != today()) {
+            p.edit().putString("usageDay", today()).remove("used").remove("bonus").apply()
+        }
+        return intMap(name)
+    }
+
+    fun usedSeconds(key: String) = dayMap("used")[key] ?: 0
+    fun addUsed(key: String, seconds: Int) {
+        if (seconds <= 0) return
+        val m = dayMap("used")
+        m[key] = (m[key] ?: 0) + seconds
+        saveMap("used", m)
+    }
+
+    fun bonusOf(key: String) = dayMap("bonus")[key] ?: 0
+    fun addBonus(key: String, minutes: Int) {
+        val m = dayMap("bonus")
+        m[key] = (m[key] ?: 0) + minutes
+        saveMap("bonus", m)
+    }
+
+    /** Số giây còn được xem hôm nay; null = không giới hạn. */
+    fun secondsLeft(key: String): Int? {
+        val lim = limitOf(key)
+        if (lim <= 0) return null
+        return (lim + bonusOf(key)) * 60 - usedSeconds(key)
+    }
+
+    /** Bé không thấy kênh này: bố mẹ ẩn, hoặc hôm nay đã hết giờ. */
+    fun blocked(key: String): Boolean = key in hiddenSources || (secondsLeft(key)?.let { it <= 0 } ?: false)
+
     /** Đã bấm nút xoay ngang khi xem video: nhớ cho các video sau. */
     var playLandscape: Boolean
         get() = p.getBoolean("playLand", false)

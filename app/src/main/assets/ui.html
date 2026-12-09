@@ -178,6 +178,22 @@
   .icon { width: 50px; height: 50px; border-radius: 14px; background: #f6ecdc; font-size: 22px; flex: none; }
   .icon:active { background: #f0d9b5; }
   .icon[disabled] { opacity: .3; }
+  .row .ctl { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+  .row.off img, .row.off .nm { opacity: .45; }
+  .icon.more15 { width: auto; padding: 0 12px; font-size: 17px; font-weight: 800; color: var(--accent-dark); }
+  select.lim { height: 50px; border-radius: 14px; border: 2px solid #ead9c0; background: #fff; color: var(--ink);
+    padding: 0 8px; font-size: 15px; }
+  @media (max-width: 760px) {
+    .row { flex-wrap: wrap; }
+    .row .nm { flex-basis: calc(100% - 70px); }
+    .row .ctl { width: 100%; justify-content: flex-start; gap: 6px; }
+    .row .ctl .icon { width: 42px; height: 42px; font-size: 18px; border-radius: 12px; }
+    .row .ctl .icon.more15 { padding: 0 8px; font-size: 15px; }
+    select.lim { height: 42px; font-size: 14px; padding: 0 4px; max-width: 130px; }
+    .row img.pl { width: 54px; height: 54px; border-radius: 10px; }
+    #settings h1 { font-size: 21px; }
+    #settings .wrap { padding: 6px 14px 40px; }
+  }
   .add { display: flex; gap: 10px; min-width: 0; }
   .add input { flex: 1; min-width: 0; height: 56px; border-radius: 14px; border: 2px solid #ead9c0;
     padding: 0 16px; font-size: 17px; outline: none; color: var(--ink); background: #fff; }
@@ -382,6 +398,8 @@
   function faceHtml(s) {
     return s.thumb ? '<img src="' + esc(s.thumb) + '" alt="">' : esc((s.title || '?').charAt(0).toUpperCase());
   }
+  /** Kênh bé được thấy lúc này (bỏ kênh bố mẹ ẩn và kênh hết giờ hôm nay). */
+  function kidSources() { return S.sources.filter(function (s) { return !s.blocked; }); }
   function shuffle(a) {
     for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; }
     return a;
@@ -392,7 +410,7 @@
     var h = '<button class="r" id="rSearch" aria-label="Tìm">🔍</button>' +
       '<button class="r' + (feed.key ? '' : ' sel') + '" data-key="" aria-label="Tất cả">🏠</button>' +
       '<div class="sep"></div>' +
-      S.sources.map(function (s) {
+      kidSources().map(function (s) {
         return '<button class="r' + (s.type === 'p' ? ' pl' : '') + (feed.key === s.key ? ' sel' : '') +
           '" data-key="' + esc(s.key) + '" aria-label="' + esc(s.title) + '">' + faceHtml(s) + '</button>';
       }).join('');
@@ -408,11 +426,12 @@
   var feed = { key: null, gen: 0, loading: false, done: false, next: '', pools: {}, seen: {}, sig: '' };
 
   function sigNow() {
-    return S.sources.map(function (s) { return s.key; }).join(',') + '|' + S.noLive + '|' + S.maxMin + '|' + S.hidden;
+    return kidSources().map(function (s) { return s.key; }).join(',') + '|' + S.noLive + '|' + S.maxMin + '|' + S.hidden;
   }
 
   function selectView(key) {
-    if (key && !srcByKey(key)) key = null;
+    var ks = kidSources();
+    if (key && !ks.some(function (s) { return s.key === key; })) key = null;
     feed = { key: key, gen: feed.gen + 1, loading: false, done: false, next: '', pools: {}, seen: {}, sig: sigNow() };
     $('fGrid').innerHTML = '';
     $('fMore').innerHTML = '';
@@ -426,8 +445,10 @@
     // Đưa kênh đang chọn vào giữa cột cho dễ thấy
     var sel = $('rail').querySelector('.sel');
     if (sel && sel.scrollIntoView) sel.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    if (!S.sources.length) {
-      $('fMore').innerHTML = '<div class="msg"><span class="big">📺</span>Chưa có kênh nào.<br>Bố mẹ giữ góc trên bên phải 3 giây để thêm kênh.</div>';
+    if (!ks.length) {
+      $('fMore').innerHTML = S.sources.length
+        ? '<div class="msg"><span class="big">🌙</span>Hôm nay xem đủ rồi.<br>Mai xem tiếp nhé!</div>'
+        : '<div class="msg"><span class="big">📺</span>Chưa có kênh nào.<br>Bố mẹ giữ góc trên bên phải 3 giây để thêm kênh.</div>';
       feed.done = true;
       return;
     }
@@ -501,7 +522,7 @@
   }
   function moreMixed() {
     var gen = feed.gen;
-    var need = S.sources.filter(function (s) {
+    var need = kidSources().filter(function (s) {
       var p = feed.pools[s.key];
       return !p || (!p.failed && p.q.length < 4 && p.next);
     });
@@ -654,14 +675,34 @@
     $('listTitle').textContent = 'Đang cho phép (' + S.sources.length + ')';
     if (!S.sources.length) list.innerHTML = '<div class="hint">Chưa có kênh nào.</div>';
     else list.innerHTML = S.sources.map(function (s, i) {
-      return '<div class="row"><img class="' + (s.type === 'p' ? 'pl' : '') + '" src="' + thumbSrc(s) + '" alt="">' +
-        '<div class="nm">' + esc(s.title) + '<small>' + typeName(s) + '</small></div>' +
+      var st = s.hidden ? '🙈 Đang ẩn với bé'
+        : s.limit ? ('Hôm nay: ' + s.used + ' / ' + (s.limit + (s.bonus || 0)) + ' phút' + (s.blocked ? ' · 🌙 hết giờ' : ''))
+        : 'Không giới hạn giờ';
+      var opts = [0, 15, 30, 45, 60, 90, 120].map(function (m) {
+        return '<option value="' + m + '"' + (m === (s.limit || 0) ? ' selected' : '') + '>' +
+          (m ? m + ' phút/ngày' : 'Không giới hạn') + '</option>';
+      }).join('');
+      return '<div class="row' + (s.hidden ? ' off' : '') + '"><img class="' + (s.type === 'p' ? 'pl' : '') + '" src="' + thumbSrc(s) + '" alt="">' +
+        '<div class="nm">' + esc(s.title) + '<small>' + typeName(s) + ' · ' + st + '</small></div>' +
+        '<div class="ctl">' +
+        '<button class="icon" data-a="eye" data-i="' + i + '" title="Ẩn / hiện với bé">' + (s.hidden ? '🙈' : '👁') + '</button>' +
+        '<select class="lim" data-i="' + i + '">' + opts + '</select>' +
+        (s.limit ? '<button class="icon more15" data-a="add" data-i="' + i + '" title="Cho xem thêm 15 phút hôm nay">+15</button>' : '') +
         '<button class="icon" data-a="up" data-i="' + i + '"' + (i === 0 ? ' disabled' : '') + '>▲</button>' +
         '<button class="icon" data-a="down" data-i="' + i + '"' + (i === S.sources.length - 1 ? ' disabled' : '') + '>▼</button>' +
-        '<button class="icon" data-a="del" data-i="' + i + '">✕</button></div>';
+        '<button class="icon" data-a="del" data-i="' + i + '">✕</button></div></div>';
     }).join('');
     list.querySelectorAll('button').forEach(function (b) {
       b.onclick = function () { editList(b.getAttribute('data-a'), +b.getAttribute('data-i')); };
+    });
+    list.querySelectorAll('select.lim').forEach(function (sel) {
+      sel.onchange = function () {
+        var s = S.sources[+sel.getAttribute('data-i')];
+        call('setSourceOpt', { key: s.key, limit: +sel.value }).then(function (st) {
+          S = st; renderSettings();
+          toast(+sel.value ? s.title + ': tối đa ' + sel.value + ' phút mỗi ngày' : s.title + ': không giới hạn');
+        });
+      };
     });
     $('noLive').checked = !!S.noLive;
     $('maxMin').value = String(S.maxMin || 0);
@@ -677,6 +718,17 @@
     var l = S.sources.slice();
     if (a === 'up' && i > 0) { var t = l[i - 1]; l[i - 1] = l[i]; l[i] = t; saveList(l); }
     else if (a === 'down' && i < l.length - 1) { var u = l[i + 1]; l[i + 1] = l[i]; l[i] = u; saveList(l); }
+    else if (a === 'eye') {
+      call('setSourceOpt', { key: l[i].key, hidden: !l[i].hidden }).then(function (st) {
+        S = st; renderSettings();
+        toast(l[i].hidden ? 'Bé lại thấy ' + l[i].title : 'Đã ẩn ' + l[i].title + ' với bé');
+      });
+    }
+    else if (a === 'add') {
+      call('addTime', { key: l[i].key, min: 15 }).then(function (st) {
+        S = st; renderSettings(); toast('Cho xem thêm 15 phút ' + l[i].title + ' hôm nay');
+      });
+    }
     else if (a === 'del') {
       confirmBox('Bỏ "' + l[i].title + '" khỏi danh sách? Bé sẽ không xem được ' +
         (l[i].type === 'p' ? 'danh sách phát' : 'kênh') + ' này nữa.').then(function (ok) {
@@ -731,7 +783,10 @@
   function onEvent(name, data) {
     if (name === 'sources' && data) {
       S = data;
-      if (screen === 'main') renderRail();
+      if (screen === 'main') {
+        // Kênh vừa hết giờ / bị ẩn: bỏ khỏi cột kênh và lưới video
+        if (feed.sig !== sigNow()) selectView(feed.key); else renderRail();
+      }
       if (screen === 'settings') renderSettings();
     } else if (name === 'hidden') {
       document.querySelectorAll('.vid[data-id="' + data + '"]').forEach(function (b) { b.remove(); });

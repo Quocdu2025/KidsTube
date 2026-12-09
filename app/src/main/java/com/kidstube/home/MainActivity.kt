@@ -55,6 +55,8 @@ class MainActivity : ComponentActivity() {
     private lateinit var controls: LinearLayout
     private lateinit var playBtn: TextView
     private lateinit var fullBtn: ImageView
+    private lateinit var notice: TextView
+    private lateinit var timeUpView: TextView
     private lateinit var progress: View
     private lateinit var progressTrack: FrameLayout
     private var pageScript = ""
@@ -73,6 +75,9 @@ class MainActivity : ComponentActivity() {
         var shown = false
         var badSince = 0L
         var done = false
+        var lastTick = 0L           // lần cuối thấy video đang chạy (để cộng thời gian xem)
+        var unsaved = 0f            // giây đã xem chưa ghi
+        var warned = false
     }
     private var cur: Playing? = null
 
@@ -158,7 +163,14 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun stateJson(): String = JSONObject()
-        .put("sources", JSONArray(store.sources.map { it.toJson() }))
+        .put("sources", JSONArray(store.sources.map { s ->
+            s.toJson()
+                .put("hidden", s.key in store.hiddenSources)
+                .put("limit", store.limitOf(s.key))
+                .put("bonus", store.bonusOf(s.key))
+                .put("used", store.usedSeconds(s.key) / 60)
+                .put("blocked", store.blocked(s.key))
+        }))
         .put("hasPin", store.hasPin)
         .put("noLive", store.noLive)
         .put("maxMin", store.maxMinutes)
@@ -172,7 +184,7 @@ class MainActivity : ComponentActivity() {
 
         "videos" -> {
             val key = a.getString("key")
-            val src = store.sourceByKey(key) ?: throw Exception("Không có kênh này")
+            val src = store.sourceByKey(key)?.takeIf { !store.blocked(key) } ?: throw Exception("Không có kênh này")
             val next = a.optString("next").ifEmpty { null }
             val page = if (next == null) {
                 (if (a.optBoolean("refresh")) null else store.readCache(key))
@@ -186,7 +198,7 @@ class MainActivity : ComponentActivity() {
 
         "search" -> {
             val q = a.getString("q").trim()
-            val srcs = store.sources
+            val srcs = store.sources.filter { !store.blocked(it.key) }
             val jobs = srcs.map { s ->
                 searchPool.submit<List<Yt.Video>> {
                     try {
@@ -246,6 +258,23 @@ class MainActivity : ComponentActivity() {
         "saveFilters" -> {
             store.noLive = a.optBoolean("noLive", true)
             store.maxMinutes = a.optInt("maxMin", 0).coerceIn(0, 600)
+            stateJson()
+        }
+
+        "setSourceOpt" -> {
+            val key = a.getString("key")
+            if (store.sourceByKey(key) == null) throw Exception("Không có kênh này")
+            if (a.has("hidden")) {
+                store.hiddenSources = if (a.getBoolean("hidden")) store.hiddenSources + key else store.hiddenSources - key
+            }
+            if (a.has("limit")) store.setLimit(key, a.getInt("limit").coerceIn(0, 600))
+            stateJson()
+        }
+
+        "addTime" -> {
+            val key = a.getString("key")
+            if (store.sourceByKey(key) == null) throw Exception("Không có kênh này")
+            store.addBonus(key, a.optInt("min", 15).coerceIn(1, 240))
             stateJson()
         }
 
@@ -371,6 +400,28 @@ class MainActivity : ComponentActivity() {
         spinner = ProgressBar(this).apply { isIndeterminate = true }
         playerBox.addView(spinner, FrameLayout.LayoutParams(dp(64), dp(64), Gravity.CENTER))
 
+        // Nhắc "sắp hết giờ" ở góc trên
+        notice = TextView(this).apply {
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+            setPadding(dp(18), dp(10), dp(18), dp(10))
+            background = GradientDrawable().apply { cornerRadius = dp(24).toFloat(); setColor(0xCCE07F00.toInt()) }
+            visibility = View.GONE
+        }
+        playerBox.addView(notice, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT,
+            Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(20) })
+
+        // Màn hình "hết giờ" phủ kín video
+        timeUpView = TextView(this).apply {
+            text = "🌙\n\nHôm nay xem kênh này đủ rồi!\nMai xem tiếp nhé."
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f)
+            setBackgroundColor(0xF2241A10.toInt())
+            isClickable = true
+            visibility = View.GONE
+        }
+
         // Thanh tiến độ mỏng ở đáy
         progressTrack = FrameLayout(this).apply { setBackgroundColor(0x55FFFFFF) }
         progress = View(this).apply { setBackgroundColor(Color.parseColor("#FFA000")) }
@@ -392,6 +443,7 @@ class MainActivity : ComponentActivity() {
         playerBox.addView(controls, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT,
             Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(28) })
 
+        playerBox.addView(timeUpView, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
         root.addView(playerBox, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
     }
 
@@ -469,6 +521,11 @@ class MainActivity : ComponentActivity() {
     private fun startPlayer(key: String, videoId: String) {
         val src = store.sourceByKey(key)
         // Lớp chặn: chỉ phát video mà app tự lấy ra từ một kênh/danh sách đang được phép
+        if (src != null && store.blocked(key)) {
+            toast("Hôm nay xem kênh này đủ rồi 🌙")
+            event("sources", stateJson())
+            return
+        }
         if (src == null || allowed[videoId] != key || !Regex("""[\w-]{11}""").matches(videoId)) {
             toast("Video này không có trong danh sách")
             return
@@ -488,8 +545,11 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun closePlayer(message: String? = null) {
-        if (cur == null) return
+        val p = cur ?: return
+        flushUsage(p)
         cur = null
+        notice.visibility = View.GONE
+        timeUpView.visibility = View.GONE
         ui.removeCallbacks(watchdog)
         ui.removeCallbacks(hideControls)
         playerWeb.stopLoading()
@@ -499,6 +559,36 @@ class MainActivity : ComponentActivity() {
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         message?.let { toast(it) }
         event("closed")
+    }
+
+    /** Ghi số giây vừa xem vào bộ nhớ (đếm theo kênh/danh sách phát). */
+    private fun flushUsage(p: Playing) {
+        val s = p.unsaved.toInt()
+        if (s > 0) {
+            store.addUsed(p.src.key, s)
+            p.unsaved -= s
+        }
+    }
+
+    private val hideNotice = Runnable { notice.visibility = View.GONE }
+    private fun showNotice(text: String, ms: Long) {
+        notice.text = text
+        notice.visibility = View.VISIBLE
+        ui.removeCallbacks(hideNotice)
+        ui.postDelayed(hideNotice, ms)
+    }
+
+    /** Hết giờ: dừng video ngay, báo 3 giây rồi về lưới (kênh tự ẩn tới mai). */
+    private fun timeUp() {
+        cmd("pause")
+        controls.visibility = View.GONE
+        notice.visibility = View.GONE
+        timeUpView.visibility = View.VISIBLE
+        val p = cur
+        ui.postDelayed({
+            if (cur === p) closePlayer()
+            pool.execute { event("sources", stateJson()) }
+        }, 3500)
     }
 
     private fun setProgress(f: Float) {
@@ -562,7 +652,28 @@ class MainActivity : ComponentActivity() {
             p.done = true; closePlayer(); return
         }
 
-        // 5. Hiện video khi đã kiểm tra xong và đang chạy
+        // 5. Đếm thời gian xem (chỉ lúc video thật sự chạy) và giới hạn mỗi ngày
+        val now = System.currentTimeMillis()
+        if (p.shown && !paused && !ad) {
+            if (p.lastTick > 0) p.unsaved += ((now - p.lastTick).coerceIn(0, 2000)) / 1000f
+            p.lastTick = now
+        } else p.lastTick = 0
+        if (p.unsaved >= 10f) flushUsage(p)
+        val left = store.secondsLeft(p.src.key)?.let { it - p.unsaved.toInt() }
+        if (left != null) {
+            if (left <= 60 && !p.warned) {
+                p.warned = true
+                showNotice("⏰ Sắp hết giờ xem kênh này", 6000)
+            }
+            if (left <= 0) {
+                p.done = true
+                flushUsage(p)
+                timeUp()
+                return
+            }
+        }
+
+        // 6. Hiện video khi đã kiểm tra xong và đang chạy
         if (p.verified && !ad && !paused && t > 0.05 && !p.shown) {
             p.shown = true
             cover.visibility = View.GONE
@@ -610,10 +721,16 @@ class MainActivity : ComponentActivity() {
         if (hasFocus) immersive()
     }
 
+    override fun onResume() {
+        super.onResume()
+        // Có thể đã sang ngày mới: kênh hết giờ hôm qua được xem lại
+        if (::uiWeb.isInitialized) pool.execute { event("sources", stateJson()) }
+    }
+
     override fun onStop() {
         super.onStop()
         // Bé rời app thì dừng video (không phát nền)
-        if (cur != null) cmd("pause")
+        cur?.let { cmd("pause"); flushUsage(it); it.lastTick = 0 }
         CookieManager.getInstance().flush()
     }
 

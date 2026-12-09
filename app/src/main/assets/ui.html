@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<!-- Máy chủ ảnh đại diện YouTube chặn ảnh nếu trang gửi kèm địa chỉ nguồn -->
+<meta name="referrer" content="no-referrer">
+<title>Kids Tube</title>
+<style>
+  :root {
+    --bg: #FFF6E5; --ink: #3B2A1A; --soft: #8A7560; --card: #FFFFFF;
+    --accent: #FF9F1C; --accent-dark: #E07F00; --sky: #2EC4B6; --red: #E4572E;
+    --shadow: 0 6px 18px rgba(120, 72, 0, .16);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
+    font-family: system-ui, "Segoe UI", Roboto, sans-serif; -webkit-user-select: none; user-select: none;
+    overscroll-behavior: none; }
+  input, select { -webkit-user-select: text; user-select: text; font: inherit; }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+  .screen { position: fixed; inset: 0; overflow-y: auto; display: none; -webkit-overflow-scrolling: touch; }
+  .screen.on { display: block; }
+  .hidden { display: none !important; }
+
+  /* Thanh trên cùng */
+  .top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 16px;
+    padding: 14px 22px; background: linear-gradient(var(--bg) 75%, rgba(255,246,229,0)); }
+  .round { width: 76px; height: 76px; border-radius: 50%; background: var(--card); box-shadow: var(--shadow);
+    font-size: 40px; display: grid; place-items: center; flex: none; }
+  .round:active { transform: scale(.94); }
+  .top .title { display: flex; align-items: center; gap: 14px; font-size: 26px; font-weight: 800; min-width: 0; }
+  .top .title img { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; background: #eee; }
+  .top .title span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .spacer { flex: 1; }
+
+  /* Màn hình chính kiểu tivi: cột kênh bên trái + lưới video */
+  #main.on { display: flex; overflow: hidden; }
+  .rail { flex: none; width: 124px; background: #fff; box-shadow: 4px 0 16px rgba(120,72,0,.10); z-index: 6;
+    display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 16px 0;
+    overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
+  .rail::-webkit-scrollbar { display: none; }
+  .rail .r { flex: none; width: 84px; height: 84px; border-radius: 50%; overflow: hidden; position: relative;
+    background: var(--bg); border: 5px solid transparent; display: grid; place-items: center;
+    font-size: 36px; font-weight: 800; color: var(--accent); box-shadow: 0 3px 8px rgba(120,72,0,.12); }
+  .rail .r img { width: 100%; height: 100%; object-fit: cover; }
+  .rail .r.sel { border-color: var(--accent); box-shadow: 0 0 0 4px #ffe1b0; }
+  .rail .r:active { transform: scale(.93); }
+  .rail .r.pl::after { content: "🎞"; position: absolute; right: 0; bottom: 0; font-size: 22px; }
+  .rail .sep { flex: none; width: 56px; height: 4px; border-radius: 2px; background: #f3e3c8; }
+  .feed { flex: 1; min-width: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  .feedTitle { display: flex; align-items: center; gap: 14px; padding: 18px 110px 8px 26px;
+    font-size: 24px; font-weight: 800; min-height: 72px; }
+  .feedTitle.hidden + .grid { padding-top: 18px; }
+  .feedTitle img { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; }
+  .feedTitle span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Dựng dọc máy: cột kênh thành hàng ở trên */
+  @media (orientation: portrait) {
+    #main.on { flex-direction: column; }
+    .rail { width: auto; height: 116px; flex-direction: row; padding: 0 100px 0 14px;
+      overflow-x: auto; overflow-y: hidden; box-shadow: 0 4px 16px rgba(120,72,0,.10); }
+    .rail .sep { width: 4px; height: 56px; }
+    .feedTitle { padding-right: 26px; }
+  }
+  /* Điện thoại nằm ngang (màn hình thấp): thu nhỏ */
+  @media (orientation: landscape) and (max-height: 520px) {
+    .rail { width: 92px; gap: 10px; padding: 10px 0; }
+    .rail .r { width: 62px; height: 62px; font-size: 28px; border-width: 4px; }
+    .feedTitle { font-size: 19px; min-height: 52px; padding-top: 10px; }
+    .feedTitle img { width: 38px; height: 38px; }
+  }
+  @media (orientation: portrait) and (max-width: 600px) {
+    .rail { height: 92px; gap: 10px; }
+    .rail .r { width: 62px; height: 62px; font-size: 28px; border-width: 4px; }
+    .feedTitle { font-size: 19px; min-height: 52px; padding-top: 10px; }
+    .feedTitle img { width: 38px; height: 38px; }
+  }
+
+  /* Góc bí mật cho phụ huynh */
+  #corner { position: fixed; top: 0; right: 0; width: 96px; height: 96px; z-index: 50; }
+  #ring { position: fixed; top: 18px; right: 18px; width: 60px; height: 60px; z-index: 49; display: none; }
+  #ring circle { fill: none; stroke: var(--accent); stroke-width: 6; stroke-linecap: round;
+    stroke-dasharray: 170; stroke-dashoffset: 170; transform: rotate(-90deg); transform-origin: 50% 50%; }
+  #ring.go { display: block; }
+  #ring.go circle { animation: fill 3s linear forwards; }
+  @keyframes fill { to { stroke-dashoffset: 0; } }
+
+  /* Lưới video */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 26px;
+    padding: 6px 26px 40px; }
+  .vid { background: var(--card); border-radius: 22px; overflow: hidden; box-shadow: var(--shadow); text-align: left; }
+  .vid:active { transform: scale(.97); }
+  .vid .thumb { position: relative; aspect-ratio: 16 / 9; background: #f0e2c8; }
+  .vid .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .vid .dur { position: absolute; right: 10px; bottom: 10px; background: rgba(0,0,0,.72); color: #fff;
+    font-size: 14px; font-weight: 700; padding: 3px 8px; border-radius: 8px; }
+  .vid .thumb img.src { position: absolute; left: 10px; bottom: 10px; width: 44px; height: 44px; border-radius: 50%;
+    border: 3px solid #fff; object-fit: cover; background: #fff; }
+  .vid .t { padding: 0; margin: 10px 14px 14px; font-size: 15px; line-height: 1.3; color: var(--soft); height: auto;
+    overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  /* Màn hình nhỏ (điện thoại): thẻ video nhỏ hơn */
+  @media (max-width: 700px), (max-height: 520px) {
+    .grid { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; padding: 4px 14px 30px; }
+    .vid { border-radius: 16px; }
+    .vid .t { font-size: 13px; margin: 7px 10px 10px; }
+    .vid .thumb img.src { width: 34px; height: 34px; left: 7px; bottom: 7px; }
+    .round { width: 60px; height: 60px; font-size: 30px; }
+    .top { padding: 10px 14px; }
+  }
+  @media (max-width: 440px) {
+    .grid { grid-template-columns: repeat(2, 1fr); }
+  }
+
+  .more { padding: 30px; text-align: center; }
+  .spin { width: 54px; height: 54px; border: 7px solid #f3d9ad; border-top-color: var(--accent);
+    border-radius: 50%; animation: rot .9s linear infinite; display: inline-block; }
+  @keyframes rot { to { transform: rotate(360deg); } }
+  .msg { text-align: center; padding: 60px 20px; font-size: 22px; color: var(--soft); }
+  .msg .big { font-size: 90px; display: block; margin-bottom: 10px; }
+  .btn { background: var(--accent); color: #fff; font-weight: 800; font-size: 20px; padding: 14px 28px;
+    border-radius: 999px; box-shadow: var(--shadow); }
+  .btn:active { background: var(--accent-dark); }
+  .btn.ghost { background: var(--card); color: var(--ink); }
+  .btn.red { background: var(--red); }
+
+  /* Tìm kiếm */
+  .searchbar { flex: 1; display: flex; gap: 12px; align-items: center; }
+  .searchbar input { flex: 1; min-width: 0; height: 76px; border-radius: 38px; border: 4px solid #fff;
+    box-shadow: var(--shadow); padding: 0 30px; font-size: 28px; outline: none; background: #fff; color: var(--ink); }
+  .searchbar input:focus { border-color: var(--accent); }
+  @media (max-width: 700px), (max-height: 520px) {
+    .searchbar input { height: 60px; font-size: 22px; padding: 0 20px; }
+  }
+
+  /* Bàn phím số PIN */
+  .modal { position: fixed; inset: 0; z-index: 100; background: rgba(59,42,26,.55); display: none;
+    align-items: center; justify-content: center; }
+  .modal.on { display: flex; }
+  .sheet { background: var(--bg); border-radius: 28px; padding: 26px 30px; box-shadow: 0 20px 60px rgba(0,0,0,.3);
+    max-height: 94vh; overflow-y: auto; }
+  #pin .sheet { display: flex; gap: 40px; align-items: center; }
+  #pin h2 { margin: 0 0 8px; font-size: 26px; }
+  #pin p { margin: 0 0 18px; color: var(--soft); font-size: 17px; max-width: 260px; }
+  .dots { display: flex; gap: 16px; margin-bottom: 14px; }
+  .dots i { width: 26px; height: 26px; border-radius: 50%; border: 4px solid var(--accent); }
+  .dots i.f { background: var(--accent); }
+  .dots.bad { animation: shake .35s; }
+  @keyframes shake { 25% { transform: translateX(-10px); } 75% { transform: translateX(10px); } }
+  .pad { display: grid; grid-template-columns: repeat(3, 76px); gap: 12px; }
+  .pad button { height: 64px; border-radius: 18px; background: var(--card); box-shadow: var(--shadow);
+    font-size: 28px; font-weight: 800; }
+  .pad button:active { background: #ffe3b8; }
+
+  /* Cài đặt phụ huynh */
+  #settings { background: #FBF3E6; }
+  #settings .wrap { max-width: 980px; margin: 0 auto; padding: 10px 26px 60px; }
+  #settings h1 { font-size: 28px; margin: 0; }
+  #settings h3 { margin: 28px 0 12px; font-size: 20px; }
+  .box { background: #fff; border-radius: 20px; padding: 18px; box-shadow: 0 3px 10px rgba(120,72,0,.08); }
+  .row { display: flex; align-items: center; gap: 14px; padding: 10px 4px; border-bottom: 1px solid #f2e7d6; }
+  .row:last-child { border-bottom: 0; }
+  .row img { width: 54px; height: 54px; border-radius: 50%; object-fit: cover; background: #eee; flex: none; }
+  .row img.pl { border-radius: 10px; width: 80px; height: 45px; }
+  .row .nm { flex: 1; min-width: 0; font-size: 18px; font-weight: 700; }
+  .row .nm small { display: block; font-weight: 400; color: var(--soft); font-size: 14px; }
+  .icon { width: 50px; height: 50px; border-radius: 14px; background: #f6ecdc; font-size: 22px; flex: none; }
+  .icon:active { background: #f0d9b5; }
+  .icon[disabled] { opacity: .3; }
+  .add { display: flex; gap: 10px; }
+  .add input { flex: 1; min-width: 0; height: 56px; border-radius: 14px; border: 2px solid #ead9c0;
+    padding: 0 16px; font-size: 17px; outline: none; color: var(--ink); background: #fff; }
+  .add input:focus { border-color: var(--accent); }
+  .hint { color: var(--soft); font-size: 14px; margin: 8px 2px 0; line-height: 1.45; }
+  .found { margin-top: 14px; }
+  .opt { display: flex; align-items: center; gap: 14px; padding: 12px 4px; font-size: 18px; }
+  .opt input[type=checkbox] { width: 28px; height: 28px; accent-color: var(--accent); }
+  .opt select { height: 48px; border-radius: 12px; border: 2px solid #ead9c0; padding: 0 12px; font-size: 17px;
+    background: #fff; color: var(--ink); }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; }
+  .actions .btn { font-size: 17px; padding: 12px 20px; }
+  .ver { color: var(--soft); font-size: 14px; margin-top: 18px; }
+
+  #confirm .sheet { max-width: 460px; }
+  #confirm p { font-size: 19px; margin: 0 0 22px; line-height: 1.45; }
+  #confirm .actions { justify-content: flex-end; }
+  #toast { position: fixed; left: 50%; bottom: 30px; transform: translateX(-50%); z-index: 200;
+    background: rgba(59,42,26,.92); color: #fff; padding: 12px 22px; border-radius: 999px; font-size: 17px;
+    display: none; }
+</style>
+</head>
+<body>
+
+<!-- ============ Màn hình chính kiểu tivi: cột kênh + lưới video ============ -->
+<section id="main" class="screen">
+  <nav class="rail" id="rail"></nav>
+  <div class="feed" id="feed">
+    <div class="feedTitle"><img id="fImg" alt="" class="hidden"><span id="fName"></span></div>
+    <div class="grid" id="fGrid"></div>
+    <div class="more" id="fMore"></div>
+  </div>
+</section>
+
+<!-- ============ Tìm kiếm (chỉ trong các kênh được phép) ============ -->
+<section id="search" class="screen">
+  <div class="top">
+    <button class="round" id="searchBack" aria-label="Quay lại">🏠</button>
+    <form class="searchbar" id="searchForm" autocomplete="off">
+      <input id="q" type="search" enterkeyhint="search" placeholder="Tìm…">
+      <button class="round" type="submit" aria-label="Tìm">🔍</button>
+    </form>
+  </div>
+  <div class="grid" id="sGrid"></div>
+  <div class="more" id="sMore"></div>
+</section>
+
+<!-- ============ Cài đặt phụ huynh ============ -->
+<section id="settings" class="screen">
+  <div class="top" style="background:#FBF3E6">
+    <h1>⚙️ Cài đặt phụ huynh</h1>
+    <div class="spacer"></div>
+    <button class="btn" data-go="main">Xong</button>
+  </div>
+  <div class="wrap">
+    <h3>Thêm kênh hoặc danh sách phát</h3>
+    <div class="box">
+      <form class="add" id="addForm" autocomplete="off">
+        <input id="addQ" placeholder="Dán link kênh / link video / link danh sách phát, hoặc gõ @tênkênh">
+        <button class="btn" type="submit">Tìm</button>
+      </form>
+      <div class="hint">Ví dụ: <b>@PeppaPigOfficial</b>, <b>youtube.com/@tênkênh</b>, link một video của kênh,
+        hoặc link danh sách phát (có <b>list=</b>) khi chỉ muốn cho xem một phần của kênh.</div>
+      <div class="found" id="found"></div>
+    </div>
+
+    <h3 id="listTitle">Kênh đang cho phép</h3>
+    <div class="box" id="srcList"></div>
+
+    <h3>Lọc video</h3>
+    <div class="box">
+      <label class="opt"><input type="checkbox" id="noLive"> Bỏ video đang phát trực tiếp</label>
+      <label class="opt">Bỏ video dài quá
+        <select id="maxMin">
+          <option value="0">Không giới hạn</option>
+          <option value="10">10 phút</option>
+          <option value="20">20 phút</option>
+          <option value="30">30 phút</option>
+          <option value="45">45 phút</option>
+          <option value="60">1 giờ</option>
+          <option value="120">2 giờ</option>
+        </select>
+      </label>
+      <div class="hint">Shorts luôn bị bỏ. Video không xem được ở Việt Nam sẽ tự ẩn sau lần bấm đầu tiên.</div>
+    </div>
+
+    <h3>Khác</h3>
+    <div class="box">
+      <div class="actions">
+        <button class="btn ghost" id="bReset">↺ Khôi phục danh sách mặc định</button>
+        <button class="btn ghost" id="bPin">🔒 Đổi mã PIN</button>
+        <button class="btn ghost" id="bUnhide">👁 Hiện lại video đã ẩn</button>
+        <button class="btn ghost" id="bUpdate">🔄 Kiểm tra cập nhật</button>
+      </div>
+      <div class="ver" id="ver"></div>
+    </div>
+  </div>
+</section>
+
+<!-- Góc bí mật: giữ 3 giây để vào cài đặt -->
+<div id="corner"></div>
+<svg id="ring" viewBox="0 0 60 60"><circle cx="30" cy="30" r="27"/></svg>
+
+<!-- Bàn phím PIN -->
+<div class="modal" id="pin">
+  <div class="sheet">
+    <div>
+      <h2 id="pinTitle">Nhập mã PIN</h2>
+      <p id="pinSub"></p>
+      <div class="dots" id="dots"><i></i><i></i><i></i><i></i></div>
+    </div>
+    <div class="pad" id="pad"></div>
+  </div>
+</div>
+
+<!-- Hộp xác nhận -->
+<div class="modal" id="confirm">
+  <div class="sheet">
+    <p id="cMsg"></p>
+    <div class="actions">
+      <button class="btn ghost" id="cNo">Thôi</button>
+      <button class="btn red" id="cYes">Đồng ý</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  // ---------------- Cầu nối với app ----------------
+  var seq = 0, cbs = {};
+  window.__kt = {
+    res: function (id, ok, data) {
+      var c = cbs[id]; if (!c) return; delete cbs[id];
+      if (ok) c[0](data); else c[1](new Error(data));
+    },
+    event: function (name, data) { onEvent(name, data); },
+    back: function () { goBack(); }
+  };
+  function call(method, arg) {
+    return new Promise(function (res, rej) {
+      var id = ++seq; cbs[id] = [res, rej];
+      KT.call(id, method, JSON.stringify(arg || {}));
+    });
+  }
+
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function dur(s) {
+    if (!s) return '';
+    var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+    return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (x < 10 ? '0' : '') + x;
+  }
+  var toastT;
+  function toast(t) {
+    var el = $('toast'); el.textContent = t; el.style.display = 'block';
+    clearTimeout(toastT); toastT = setTimeout(function () { el.style.display = 'none'; }, 2600);
+  }
+  function confirmBox(msg) {
+    return new Promise(function (res) {
+      $('cMsg').textContent = msg; $('confirm').classList.add('on');
+      $('cYes').onclick = function () { $('confirm').classList.remove('on'); res(true); };
+      $('cNo').onclick = function () { $('confirm').classList.remove('on'); res(false); };
+    });
+  }
+
+  // ---------------- Trạng thái ----------------
+  var S = { sources: [] };
+  var screen = 'main';
+
+  function show(name) {
+    screen = name;
+    ['main', 'search', 'settings'].forEach(function (n) {
+      $(n).classList.toggle('on', n === name);
+    });
+    $('corner').classList.toggle('hidden', name !== 'main');
+    if (name === 'main') { renderRail(); refreshFeedIfChanged(); }
+    if (name === 'settings') renderSettings();
+  }
+  document.querySelectorAll('[data-go]').forEach(function (b) {
+    b.onclick = function () { show(b.getAttribute('data-go')); };
+  });
+
+  function goBack() {
+    if ($('pin').classList.contains('on')) { closePin(); return; }
+    if ($('confirm').classList.contains('on')) { $('cNo').click(); return; }
+    if (screen !== 'main') { show('main'); return; }
+    if (feed.key) selectView(null); // đang xem một kênh -> về video trộn
+  }
+
+  function srcByKey(k) {
+    for (var i = 0; i < S.sources.length; i++) if (S.sources[i].key === k) return S.sources[i];
+    return null;
+  }
+  function faceHtml(s) {
+    return s.thumb ? '<img src="' + esc(s.thumb) + '" alt="">' : esc((s.title || '?').charAt(0).toUpperCase());
+  }
+  function shuffle(a) {
+    for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; }
+    return a;
+  }
+
+  // ---------------- Cột kênh bên cạnh ----------------
+  function renderRail() {
+    var h = '<button class="r" id="rSearch" aria-label="Tìm">🔍</button>' +
+      '<button class="r' + (feed.key ? '' : ' sel') + '" data-key="" aria-label="Tất cả">🏠</button>' +
+      '<div class="sep"></div>' +
+      S.sources.map(function (s) {
+        return '<button class="r' + (s.type === 'p' ? ' pl' : '') + (feed.key === s.key ? ' sel' : '') +
+          '" data-key="' + esc(s.key) + '" aria-label="' + esc(s.title) + '">' + faceHtml(s) + '</button>';
+      }).join('');
+    $('rail').innerHTML = h;
+    $('rSearch').onclick = openSearch;
+    $('rail').querySelectorAll('[data-key]').forEach(function (b) {
+      b.onclick = function () { selectView(b.getAttribute('data-key') || null); };
+    });
+  }
+
+  // ---------------- Lưới video: trộn tất cả kênh, hoặc một kênh ----------------
+  // feed.key = null: video trộn từ mọi kênh; = khóa kênh: video của riêng kênh đó (mới nhất trước)
+  var feed = { key: null, gen: 0, loading: false, done: false, next: '', pools: {}, seen: {}, sig: '' };
+
+  function sigNow() {
+    return S.sources.map(function (s) { return s.key; }).join(',') + '|' + S.noLive + '|' + S.maxMin + '|' + S.hidden;
+  }
+
+  function selectView(key) {
+    if (key && !srcByKey(key)) key = null;
+    feed = { key: key, gen: feed.gen + 1, loading: false, done: false, next: '', pools: {}, seen: {}, sig: sigNow() };
+    $('fGrid').innerHTML = '';
+    $('fMore').innerHTML = '';
+    $('feed').scrollTop = 0;
+    var s = key ? srcByKey(key) : null;
+    $('fName').textContent = s ? s.title : '';
+    document.querySelector('.feedTitle').classList.toggle('hidden', !s);
+    $('fImg').classList.toggle('hidden', !(s && s.thumb));
+    if (s && s.thumb) $('fImg').src = s.thumb;
+    renderRail();
+    // Đưa kênh đang chọn vào giữa cột cho dễ thấy
+    var sel = $('rail').querySelector('.sel');
+    if (sel && sel.scrollIntoView) sel.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (!S.sources.length) {
+      $('fMore').innerHTML = '<div class="msg"><span class="big">📺</span>Chưa có kênh nào.<br>Bố mẹ giữ góc trên bên phải 3 giây để thêm kênh.</div>';
+      feed.done = true;
+      return;
+    }
+    loadMore();
+  }
+
+  function refreshFeedIfChanged() {
+    if (feed.sig !== sigNow()) selectView(feed.key);
+  }
+
+  function addCards(items, withSrc) {
+    var fresh = items.filter(function (v) { if (feed.seen[v.id]) return false; feed.seen[v.id] = 1; return true; });
+    var grid = $('fGrid');
+    grid.insertAdjacentHTML('beforeend', fresh.map(function (v) { return cardHtml(v, withSrc); }).join(''));
+    bindCards(grid);
+  }
+
+  function failMsg() {
+    $('fMore').innerHTML = '<div class="msg"><span class="big">📡</span><button class="btn" id="retry">🔄</button></div>';
+    $('retry').onclick = loadMore;
+  }
+
+  function loadMore() {
+    if (feed.loading || feed.done) return;
+    feed.loading = true;
+    var gen = feed.gen;
+    $('fMore').innerHTML = '<span class="spin"></span>';
+    var p = feed.key ? moreChannel() : moreMixed();
+    p.then(function () {
+      if (gen !== feed.gen) return;
+      feed.loading = false;
+      if (feed.done) {
+        $('fMore').innerHTML = $('fGrid').children.length ? '' :
+          '<div class="msg"><span class="big">🙈</span>Chưa có video nào</div>';
+      } else {
+        $('fMore').innerHTML = '<span class="spin"></span>';
+        setTimeout(checkMore, 50);
+      }
+    }).catch(function () {
+      if (gen !== feed.gen) return;
+      feed.loading = false;
+      failMsg();
+    });
+  }
+
+  // Một kênh: lần lượt từng trang 100 video, mới nhất trước
+  function moreChannel() {
+    var gen = feed.gen;
+    return call('videos', { key: feed.key, next: feed.next }).then(function (r) {
+      if (gen !== feed.gen) return;
+      feed.next = r.next;
+      feed.done = !r.next;
+      addCards(r.items, false);
+    });
+  }
+
+  // Trộn: mỗi kênh một "kho" video (trộn ngẫu nhiên trong từng trang), lấy xen kẽ các kênh
+  var BATCH = 30;
+  function fillPool(s) {
+    var p = feed.pools[s.key] || (feed.pools[s.key] = { q: [], next: '', started: false, failed: false });
+    var gen = feed.gen;
+    return call('videos', { key: s.key, next: p.next }).then(function (r) {
+      if (gen !== feed.gen) return;
+      p.started = true;
+      p.next = r.next;
+      p.q = p.q.concat(shuffle(r.items));
+    }).catch(function () {
+      if (gen !== feed.gen) return;
+      p.started = true; p.failed = true; p.next = '';
+    });
+  }
+  function moreMixed() {
+    var gen = feed.gen;
+    var need = S.sources.filter(function (s) {
+      var p = feed.pools[s.key];
+      return !p || (!p.failed && p.q.length < 4 && p.next);
+    });
+    return Promise.all(need.map(fillPool)).then(function () {
+      if (gen !== feed.gen) return;
+      var batch = [];
+      while (batch.length < BATCH) {
+        var keys = shuffle(Object.keys(feed.pools).filter(function (k) { return feed.pools[k].q.length; }));
+        if (!keys.length) break;
+        keys.forEach(function (k) {
+          // Bỏ video đã hiện (trùng giữa kênh và danh sách phát)
+          var q = feed.pools[k].q, v;
+          while ((v = q.shift()) && feed.seen[v.id]) {}
+          if (v && batch.length < BATCH) batch.push(v);
+        });
+      }
+      var pools = Object.keys(feed.pools).map(function (k) { return feed.pools[k]; });
+      if (!batch.length && pools.length && pools.every(function (p) { return p.failed; })) throw new Error('offline');
+      feed.done = pools.every(function (p) { return !p.q.length && !p.next; });
+      addCards(batch, true);
+    });
+  }
+
+  function cardHtml(v, withSrc) {
+    var s = withSrc ? srcByKey(v.key) : null;
+    return '<button class="vid" data-id="' + esc(v.id) + '" data-key="' + esc(v.key) + '">' +
+      '<div class="thumb"><img loading="lazy" src="https://i.ytimg.com/vi/' + esc(v.id) + '/mqdefault.jpg" alt="">' +
+      (v.l ? '<span class="dur">🔴</span>' : (v.s ? '<span class="dur">' + dur(v.s) + '</span>' : '')) +
+      (s && s.thumb ? '<img class="src" src="' + esc(s.thumb) + '" alt="">' : '') +
+      '</div><div class="t">' + esc(v.t) + '</div></button>';
+  }
+  function bindCards(root) {
+    root.querySelectorAll('.vid:not([data-b])').forEach(function (b) {
+      b.setAttribute('data-b', '1');
+      b.onclick = function () { call('play', { key: b.getAttribute('data-key'), id: b.getAttribute('data-id') }); };
+    });
+  }
+
+  // Tải thêm khi cuộn gần cuối (cả khi trang đầu chưa đủ dài)
+  function checkMore() {
+    var el = $('feed');
+    if (screen === 'main' && el.scrollTop + el.clientHeight > el.scrollHeight - 900) loadMore();
+  }
+  $('feed').addEventListener('scroll', checkMore, { passive: true });
+  window.addEventListener('resize', function () { setTimeout(checkMore, 100); });
+
+  // ---------------- Tìm kiếm ----------------
+  var sGen = 0;
+  function openSearch() {
+    show('search');
+    setTimeout(function () { $('q').focus(); }, 50);
+  }
+  $('searchBack').onclick = function () { show('main'); };
+  $('searchForm').onsubmit = function (e) {
+    e.preventDefault();
+    var q = $('q').value.trim();
+    if (!q) return;
+    $('q').blur();
+    var gen = ++sGen;
+    $('sGrid').innerHTML = '';
+    $('sMore').innerHTML = '<span class="spin"></span>';
+    call('search', { q: q }).then(function (r) {
+      if (gen !== sGen) return;
+      $('sGrid').innerHTML = r.items.map(function (v) { return cardHtml(v, true); }).join('');
+      bindCards($('sGrid'));
+      $('sMore').innerHTML = r.items.length ? '' : '<div class="msg"><span class="big">🔍</span>Không thấy video nào</div>';
+    }).catch(function () {
+      if (gen !== sGen) return;
+      $('sMore').innerHTML = '<div class="msg"><span class="big">📡</span>Không tìm được, thử lại nhé</div>';
+    });
+  };
+
+  // ---------------- Góc bí mật + PIN ----------------
+  var holdT = null;
+  function holdStart(e) {
+    e.preventDefault();
+    $('ring').classList.remove('go'); void $('ring').offsetWidth; $('ring').classList.add('go');
+    holdT = setTimeout(function () { holdEnd(); askPin('unlock'); }, 3000);
+  }
+  function holdEnd() { clearTimeout(holdT); holdT = null; $('ring').classList.remove('go'); }
+  $('corner').addEventListener('touchstart', holdStart, { passive: false });
+  $('corner').addEventListener('mousedown', holdStart);
+  ['touchend', 'touchcancel', 'mouseup', 'mouseleave'].forEach(function (ev) {
+    $('corner').addEventListener(ev, holdEnd);
+  });
+
+  var pin = { mode: '', val: '', first: '' };
+  (function buildPad() {
+    var keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '✕', '0', '⌫'];
+    $('pad').innerHTML = keys.map(function (k) { return '<button data-k="' + k + '">' + k + '</button>'; }).join('');
+    $('pad').querySelectorAll('button').forEach(function (b) {
+      b.onclick = function () { pinKey(b.getAttribute('data-k')); };
+    });
+  })();
+  function drawDots() {
+    $('dots').querySelectorAll('i').forEach(function (d, i) { d.classList.toggle('f', i < pin.val.length); });
+  }
+  function askPin(mode) {
+    pin = { mode: mode, val: '', first: '' };
+    var t = { unlock: ['Phụ huynh', 'Nhập mã PIN 4 số'],
+              setup: ['Chào bố mẹ! 👋', 'Đặt mã PIN 4 số để vào phần cài đặt (bé không biết mã này).'],
+              change: ['Đổi mã PIN', 'Nhập mã PIN mới gồm 4 số.'] }[mode];
+    $('pinTitle').textContent = t[0]; $('pinSub').textContent = t[1];
+    drawDots();
+    $('pin').classList.add('on');
+  }
+  function closePin() {
+    if (pin.mode === 'setup') return; // lần đầu bắt buộc đặt PIN
+    $('pin').classList.remove('on');
+  }
+  function pinBad(msg) {
+    var d = $('dots'); d.classList.remove('bad'); void d.offsetWidth; d.classList.add('bad');
+    pin.val = ''; drawDots();
+    if (msg) $('pinSub').textContent = msg;
+  }
+  function pinKey(k) {
+    if (k === '✕') { closePin(); return; }
+    if (k === '⌫') { pin.val = pin.val.slice(0, -1); drawDots(); return; }
+    if (pin.val.length >= 4) return;
+    pin.val += k; drawDots();
+    if (pin.val.length < 4) return;
+    var v = pin.val;
+    if (pin.mode === 'unlock') {
+      call('checkPin', { pin: v }).then(function (ok) {
+        if (ok) { $('pin').classList.remove('on'); show('settings'); } else pinBad('Sai mã, thử lại');
+      });
+    } else if (!pin.first) {
+      pin.first = v; pin.val = ''; drawDots();
+      $('pinSub').textContent = 'Nhập lại mã vừa đặt để chắc chắn.';
+    } else if (pin.first !== v) {
+      pin.first = ''; pinBad('Hai lần không khớp. Đặt lại mã PIN 4 số.');
+    } else {
+      call('setPin', { pin: v }).then(function () {
+        var wasSetup = pin.mode === 'setup';
+        S.hasPin = true; pin.mode = '';
+        $('pin').classList.remove('on');
+        toast(wasSetup ? 'Đã đặt mã PIN. Giữ góc trên bên phải 3 giây để vào cài đặt.' : 'Đã đổi mã PIN');
+      });
+    }
+  }
+
+  // ---------------- Cài đặt phụ huynh ----------------
+  function typeName(s) { return s.type === 'p' ? 'Danh sách phát' : 'Kênh'; }
+  // Ảnh trống: ô màu thay cho biểu tượng ảnh hỏng
+  var BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+  function thumbSrc(s) { return esc(s.thumb || BLANK); }
+
+  function renderSettings() {
+    var list = $('srcList');
+    $('listTitle').textContent = 'Đang cho phép (' + S.sources.length + ')';
+    if (!S.sources.length) list.innerHTML = '<div class="hint">Chưa có kênh nào.</div>';
+    else list.innerHTML = S.sources.map(function (s, i) {
+      return '<div class="row"><img class="' + (s.type === 'p' ? 'pl' : '') + '" src="' + thumbSrc(s) + '" alt="">' +
+        '<div class="nm">' + esc(s.title) + '<small>' + typeName(s) + '</small></div>' +
+        '<button class="icon" data-a="up" data-i="' + i + '"' + (i === 0 ? ' disabled' : '') + '>▲</button>' +
+        '<button class="icon" data-a="down" data-i="' + i + '"' + (i === S.sources.length - 1 ? ' disabled' : '') + '>▼</button>' +
+        '<button class="icon" data-a="del" data-i="' + i + '">✕</button></div>';
+    }).join('');
+    list.querySelectorAll('button').forEach(function (b) {
+      b.onclick = function () { editList(b.getAttribute('data-a'), +b.getAttribute('data-i')); };
+    });
+    $('noLive').checked = !!S.noLive;
+    $('maxMin').value = String(S.maxMin || 0);
+    $('bUnhide').textContent = '👁 Hiện lại video đã ẩn (' + (S.hidden || 0) + ')';
+    $('bUnhide').disabled = !S.hidden;
+    $('ver').textContent = 'Kids Tube bản ' + (S.version || '');
+  }
+
+  function saveList(list) {
+    return call('saveSources', { list: list }).then(function (st) { S = st; renderSettings(); });
+  }
+  function editList(a, i) {
+    var l = S.sources.slice();
+    if (a === 'up' && i > 0) { var t = l[i - 1]; l[i - 1] = l[i]; l[i] = t; saveList(l); }
+    else if (a === 'down' && i < l.length - 1) { var u = l[i + 1]; l[i + 1] = l[i]; l[i] = u; saveList(l); }
+    else if (a === 'del') {
+      confirmBox('Bỏ "' + l[i].title + '" khỏi danh sách? Bé sẽ không xem được ' +
+        (l[i].type === 'p' ? 'danh sách phát' : 'kênh') + ' này nữa.').then(function (ok) {
+        if (ok) { l.splice(i, 1); saveList(l); }
+      });
+    }
+  }
+
+  $('addForm').onsubmit = function (e) {
+    e.preventDefault();
+    var q = $('addQ').value.trim();
+    if (!q) return;
+    $('addQ').blur();
+    $('found').innerHTML = '<span class="spin"></span>';
+    call('resolve', { q: q }).then(function (s) {
+      var has = !!srcByKey(s.key);
+      $('found').innerHTML = '<div class="row"><img class="' + (s.type === 'p' ? 'pl' : '') + '" src="' + thumbSrc(s) + '" alt="">' +
+        '<div class="nm">' + esc(s.title) + '<small>' + typeName(s) + ' · ' + esc(s.id) + '</small></div>' +
+        (has ? '<span class="hint">Đã có trong danh sách</span>' : '<button class="btn" id="addIt">＋ Thêm</button>') + '</div>';
+      if (!has) $('addIt').onclick = function () {
+        saveList(S.sources.concat([s])).then(function () {
+          $('found').innerHTML = ''; $('addQ').value = '';
+          toast('Đã thêm ' + s.title);
+        });
+      };
+    }).catch(function (err) {
+      $('found').innerHTML = '<div class="hint">😕 ' + esc(err.message) + '. Kiểm tra lại link hoặc tên kênh.</div>';
+    });
+  };
+
+  function saveFilters() {
+    call('saveFilters', { noLive: $('noLive').checked, maxMin: +$('maxMin').value }).then(function (st) {
+      S = st; // lưới video tự tải lại theo bộ lọc mới khi quay về
+      toast('Đã lưu');
+    });
+  }
+  $('noLive').onchange = saveFilters;
+  $('maxMin').onchange = saveFilters;
+
+  $('bReset').onclick = function () {
+    confirmBox('Thay danh sách hiện tại bằng danh sách kênh mặc định?').then(function (ok) {
+      if (ok) call('resetDefaults').then(function (st) { S = st; renderSettings(); toast('Đã khôi phục'); });
+    });
+  };
+  $('bPin').onclick = function () { askPin('change'); };
+  $('bUnhide').onclick = function () {
+    call('unhideAll').then(function (st) { S = st; renderSettings(); toast('Đã hiện lại'); });
+  };
+  $('bUpdate').onclick = function () { call('checkUpdate'); };
+
+  // ---------------- Sự kiện từ app ----------------
+  function onEvent(name, data) {
+    if (name === 'sources' && data) {
+      S = data;
+      if (screen === 'main') renderRail();
+      if (screen === 'settings') renderSettings();
+    } else if (name === 'hidden') {
+      document.querySelectorAll('.vid[data-id="' + data + '"]').forEach(function (b) { b.remove(); });
+      S.hidden = (S.hidden || 0) + 1;
+      if (feed.sig) feed.sig = sigNow(); // không tải lại lưới chỉ vì ẩn một video
+    }
+  }
+
+  // ---------------- Bắt đầu ----------------
+  call('state').then(function (st) {
+    S = st;
+    show('main');
+    if (!S.hasPin) askPin('setup');
+  });
+})();
+</script>
+</body>
+</html>

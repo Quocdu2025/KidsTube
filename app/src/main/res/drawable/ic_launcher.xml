@@ -1,0 +1,11 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Tivi tròn màu cam, nút phát màu trắng, hai râu ăng-ten -->
+    <path android:strokeColor="#FF8F00" android:strokeWidth="5" android:strokeLineCap="round"
+        android:pathData="M40,14L54,28L68,14"/>
+    <path android:fillColor="#FFA000"
+        android:pathData="M22,28h64a12,12 0 0 1 12,12v40a12,12 0 0 1 -12,12h-64a12,12 0 0 1 -12,-12v-40a12,12 0 0 1 12,-12z"/>
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M45,44L69,60L45,76Z"/>
+</vector>

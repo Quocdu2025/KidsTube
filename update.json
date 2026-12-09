@@ -1,6 +1,6 @@
 {
-    "apk":  "https://github.com/Quocdu2025/KidsTube/releases/download/v1.0/KidsTube.apk",
-    "versionCode":  1,
-    "versionName":  "1.0",
-    "notes":  "Bản đầu tiên"
+    "versionCode":  4,
+    "versionName":  "1.3",
+    "apk":  "https://github.com/Quocdu2025/KidsTube/releases/download/v1.3/KidsTube.apk",
+    "notes":  "Bản đầu tiên có tự cập nhật: giao diện kiểu tivi, xoay theo máy, 18 kênh mặc định, tìm kiếm trong kênh được phép."
 }

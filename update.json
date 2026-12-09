@@ -1,6 +1,6 @@
 {
-    "versionCode":  6,
-    "versionName":  "1.5",
-    "apk":  "https://github.com/Quocdu2025/KidsTube/releases/download/v1.5/KidsTube.apk",
-    "notes":  "Sửa lỗi giao diện khi điện thoại dựng dọc: bàn phím PIN bị tràn, màn hình tìm kiếm bị lệch."
+    "versionCode":  7,
+    "versionName":  "1.6",
+    "apk":  "https://github.com/Quocdu2025/KidsTube/releases/download/v1.6/KidsTube.apk",
+    "notes":  "Ẩn kênh với bé và giới hạn số phút xem mỗi ngày cho từng kênh (nhắc trước 1 phút, hết giờ thì dừng và ẩn kênh tới sáng mai)."
 }

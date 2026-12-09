@@ -1,6 +1,6 @@
 {
-    "versionCode":  4,
-    "versionName":  "1.3",
-    "apk":  "https://github.com/Quocdu2025/KidsTube/releases/download/v1.3/KidsTube.apk",
-    "notes":  "Bản đầu tiên có tự cập nhật: giao diện kiểu tivi, xoay theo máy, 18 kênh mặc định, tìm kiếm trong kênh được phép."
+    "versionCode":  5,
+    "versionName":  "1.4",
+    "apk":  "https://github.com/Quocdu2025/KidsTube/releases/download/v1.4/KidsTube.apk",
+    "notes":  "Thêm nút xoay ngang toàn màn hình khi xem video (dùng được cả khi máy bật khóa xoay). Nút nhỏ hơn trên điện thoại."
 }

@@ -106,6 +106,11 @@ class Store(ctx: Context) {
         get() = p.getBoolean("noLive", true)
         set(v) = p.edit().putBoolean("noLive", v).apply()
 
+    /** Đã bấm nút xoay ngang khi xem video: nhớ cho các video sau. */
+    var playLandscape: Boolean
+        get() = p.getBoolean("playLand", false)
+        set(v) = p.edit().putBoolean("playLand", v).apply()
+
     /** Bỏ video dài quá N phút; 0 = không giới hạn. */
     var maxMinutes: Int
         get() = p.getInt("maxMin", 0)

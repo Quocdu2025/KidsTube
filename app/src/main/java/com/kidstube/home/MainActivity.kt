@@ -1,6 +1,7 @@
 package com.kidstube.home
 
 import android.annotation.SuppressLint
+import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
@@ -21,6 +22,7 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
@@ -52,6 +54,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var spinner: ProgressBar
     private lateinit var controls: LinearLayout
     private lateinit var playBtn: TextView
+    private lateinit var fullBtn: ImageView
     private lateinit var progress: View
     private lateinit var progressTrack: FrameLayout
     private var pageScript = ""
@@ -383,24 +386,57 @@ class MainActivity : ComponentActivity() {
         controls.addView(bigButton("⏪") { cmd("back10"); showControls() })
         playBtn = bigButton("⏸") { cmd("toggle"); showControls() }
         controls.addView(playBtn)
+        // Xoay ngang toàn màn hình (chạy được cả khi máy bật khóa xoay)
+        fullBtn = iconButton(R.drawable.ic_fullscreen) { store.playLandscape = !store.playLandscape; applyPlayerOrientation(); showControls() }
+        controls.addView(fullBtn)
         playerBox.addView(controls, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT,
             Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(28) })
 
         root.addView(playerBox, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
     }
 
+    /** Điện thoại (màn hình nhỏ): nút nhỏ hơn để 4 nút vừa một hàng khi dựng dọc. */
+    private val small get() = resources.configuration.smallestScreenWidthDp < 600
+    private fun btnSize() = dp(if (small) 70 else 96)
+    private fun btnMargin() = dp(if (small) 9 else 18)
+
+    private fun roundBg() = GradientDrawable().apply {
+        shape = GradientDrawable.OVAL
+        setColor(0xB3000000.toInt())
+        setStroke(dp(3), 0xCCFFFFFF.toInt())
+    }
+
     private fun bigButton(label: String, onTap: () -> Unit) = TextView(this).apply {
         text = label
         gravity = Gravity.CENTER
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 38f)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, if (small) 28f else 38f)
         setTextColor(Color.WHITE)
-        background = GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-            setColor(0xB3000000.toInt())
-            setStroke(dp(3), 0xCCFFFFFF.toInt())
+        background = roundBg()
+        layoutParams = LinearLayout.LayoutParams(btnSize(), btnSize()).apply {
+            marginStart = btnMargin(); marginEnd = btnMargin()
         }
-        layoutParams = LinearLayout.LayoutParams(dp(96), dp(96)).apply { marginStart = dp(18); marginEnd = dp(18) }
         setOnClickListener { onTap() }
+    }
+
+    private fun iconButton(icon: Int, onTap: () -> Unit) = ImageView(this).apply {
+        setImageResource(icon)
+        scaleType = ImageView.ScaleType.FIT_CENTER
+        val pad = btnSize() / 4
+        setPadding(pad, pad, pad, pad)
+        background = roundBg()
+        contentDescription = "Xoay ngang toàn màn hình"
+        layoutParams = LinearLayout.LayoutParams(btnSize(), btnSize()).apply {
+            marginStart = btnMargin(); marginEnd = btnMargin()
+        }
+        setOnClickListener { onTap() }
+    }
+
+    /** Đang xem video: xoay ngang nếu đã bấm nút, không thì xoay theo máy. */
+    private fun applyPlayerOrientation() {
+        val land = cur != null && store.playLandscape
+        requestedOrientation = if (land) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        else ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+        fullBtn.setImageResource(if (store.playLandscape) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen)
     }
 
     private fun installPlayerScript() {
@@ -443,6 +479,7 @@ class MainActivity : ComponentActivity() {
         spinner.visibility = View.VISIBLE
         controls.visibility = View.VISIBLE
         playBtn.text = "⏸"
+        applyPlayerOrientation()
         setProgress(0f)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         playerWeb.loadUrl("https://m.youtube.com/watch?v=$videoId")
@@ -458,6 +495,7 @@ class MainActivity : ComponentActivity() {
         playerWeb.stopLoading()
         playerWeb.loadUrl("about:blank")
         playerBox.visibility = View.GONE
+        applyPlayerOrientation() // về lưới video: lại xoay theo máy
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         message?.let { toast(it) }
         event("closed")

@@ -8,6 +8,8 @@ App Android cho bé (máy tính bảng, xoay ngang), thay YouTube Kids. Kế ho�
 - Chạm video: phát toàn màn hình, chỉ 3 nút to: 🏠 về lưới, ⏪ lùi 10 giây, ⏸/▶.
 - Hết video: tự quay về lưới, không tự phát tiếp.
 - 🔍 Tìm kiếm: chỉ ra video của các kênh / danh sách phát được phép.
+- 🎤 Tìm bằng giọng nói: trong màn hình tìm kiếm, chạm 🎤 rồi nói tiếng Việt, app tự tìm. Lần đầu bố mẹ
+  bấm cho phép dùng micro. Cần máy có app Google (dịch vụ nhận dạng giọng nói của Android).
 
 ## Bố mẹ dùng thế nào
 - Lần đầu mở app: đặt mã PIN 4 số.

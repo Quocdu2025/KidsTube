@@ -131,6 +131,17 @@
   @media (max-width: 700px), (max-height: 520px) {
     .searchbar input { height: 60px; font-size: 22px; padding: 0 20px; }
   }
+  @media (max-width: 480px) {
+    #search .top, .searchbar { gap: 8px; }
+    #search .round { width: 52px; height: 52px; font-size: 26px; }
+    .searchbar input { height: 52px; font-size: 19px; padding: 0 14px; }
+  }
+  /* Đang nghe bé nói */
+  #voice .sheet { text-align: center; width: min(88vw, 480px); }
+  #vMic { width: 130px; height: 130px; margin: 14px auto 22px; border-radius: 50%; background: var(--accent);
+    font-size: 64px; display: grid; place-items: center; transition: box-shadow .12s; }
+  #vText { font-size: 26px; font-weight: 800; min-height: 70px; line-height: 1.35; margin: 0 0 18px;
+    overflow-wrap: anywhere; }
 
   /* Bàn phím số PIN */
   .modal { position: fixed; inset: 0; z-index: 100; background: rgba(59,42,26,.55); display: none;
@@ -234,6 +245,7 @@
     <button class="round" id="searchBack" aria-label="Quay lại">🏠</button>
     <form class="searchbar" id="searchForm" autocomplete="off">
       <input id="q" type="search" enterkeyhint="search" placeholder="Tìm…">
+      <button class="round" type="button" id="micBtn" aria-label="Tìm bằng giọng nói">🎤</button>
       <button class="round" type="submit" aria-label="Tìm">🔍</button>
     </form>
   </div>
@@ -306,6 +318,15 @@
       <div class="dots" id="dots"><i></i><i></i><i></i><i></i></div>
     </div>
     <div class="pad" id="pad"></div>
+  </div>
+</div>
+
+<!-- Đang nghe giọng nói -->
+<div class="modal" id="voice">
+  <div class="sheet">
+    <div id="vMic">🎤</div>
+    <p id="vText"></p>
+    <button class="btn ghost" id="vStop">Thôi</button>
   </div>
 </div>
 
@@ -387,6 +408,7 @@
   function goBack() {
     if ($('pin').classList.contains('on')) { closePin(); return; }
     if ($('confirm').classList.contains('on')) { $('cNo').click(); return; }
+    if ($('voice').classList.contains('on')) { stopVoice(); return; }
     if (screen !== 'main') { show('main'); return; }
     if (feed.key) selectView(null); // đang xem một kênh -> về video trộn
   }
@@ -595,6 +617,33 @@
     });
   };
 
+  // ---------------- Tìm bằng giọng nói ----------------
+  function closeVoice() { $('voice').classList.remove('on'); }
+  function stopVoice() { closeVoice(); call('voiceStop'); }
+  $('micBtn').onclick = function () { $('q').blur(); call('voiceStart'); };
+  $('vStop').onclick = stopVoice;
+  /** d.s: start (bắt đầu nghe) | level (độ to) | partial (đang nghe được) | done (xong) | error */
+  function onVoice(d) {
+    if (d.s === 'start') {
+      $('vText').textContent = 'Con muốn xem gì? Nói đi nào!';
+      $('vMic').style.boxShadow = '';
+      $('voice').classList.add('on');
+      return;
+    }
+    if (!$('voice').classList.contains('on')) { // đã bấm Thôi, hoặc lỗi trước khi nghe (thiếu quyền…)
+      if (d.s === 'error') toast(d.t);
+      return;
+    }
+    if (d.s === 'level') $('vMic').style.boxShadow = '0 0 0 ' + Math.round(d.v * 26) + 'px #ffd48f';
+    else if (d.s === 'partial') $('vText').textContent = d.t;
+    else if (d.s === 'error') { closeVoice(); toast(d.t); }
+    else if (d.s === 'done') {
+      closeVoice();
+      $('q').value = d.t;
+      $('searchForm').onsubmit(new Event('submit'));
+    }
+  }
+
   // ---------------- Góc bí mật + PIN ----------------
   var holdT = null;
   function holdStart(e) {
@@ -788,6 +837,8 @@
         if (feed.sig !== sigNow()) selectView(feed.key); else renderRail();
       }
       if (screen === 'settings') renderSettings();
+    } else if (name === 'voice') {
+      onVoice(data);
     } else if (name === 'hidden') {
       document.querySelectorAll('.vid[data-id="' + data + '"]').forEach(function (b) { b.remove(); });
       S.hidden = (S.hidden || 0) + 1;

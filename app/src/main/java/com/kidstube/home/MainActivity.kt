@@ -81,6 +81,9 @@ class MainActivity : ComponentActivity() {
     }
     private var cur: Playing? = null
 
+    /** Tìm bằng giọng nói; kết quả gửi về trang qua sự kiện "voice". */
+    private val voice = VoiceSearch(this) { event("voice", it) }
+
     private val hideControls = Runnable { if (cur?.shown == true) controls.visibility = View.GONE }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -222,6 +225,16 @@ class MainActivity : ComponentActivity() {
                 out.put(videoJson(v, s.key))
             }
             JSONObject().put("items", out).toString()
+        }
+
+        "voiceStart" -> {
+            ui.post { voice.start() }
+            "true"
+        }
+
+        "voiceStop" -> {
+            ui.post { voice.cancel() }
+            "true"
         }
 
         "play" -> {
@@ -729,6 +742,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        voice.onStop()
         // Bé rời app thì dừng video (không phát nền)
         cur?.let { cmd("pause"); flushUsage(it); it.lastTick = 0 }
         CookieManager.getInstance().flush()
@@ -738,6 +752,7 @@ class MainActivity : ComponentActivity() {
     private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
 
     override fun onDestroy() {
+        voice.cancel()
         ui.removeCallbacksAndMessages(null)
         pool.shutdownNow()
         searchPool.shutdownNow()

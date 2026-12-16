@@ -1,6 +1,6 @@
 {
-    "versionCode":  8,
-    "versionName":  "1.7",
-    "apk":  "https://github.com/Quocdu2025/KidsTube/releases/download/v1.7/KidsTube.apk",
-    "notes":  "Thêm tìm kiếm bằng giọng nói: bấm 🔍 rồi bấm 🎤 và nói tiếng Việt, app tự tìm trong các kênh được phép. Lần đầu bấm Cho phép dùng micro."
+    "versionCode":  9,
+    "versionName":  "1.8",
+    "apk":  "https://github.com/Quocdu2025/KidsTube/releases/download/v1.8/KidsTube.apk",
+    "notes":  "Thêm nút ⏩ tua tới 10 giây, cạnh nút ⏪ tua lùi. Các nút tự co cho vừa màn hình."
 }

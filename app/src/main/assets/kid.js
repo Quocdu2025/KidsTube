@@ -78,6 +78,10 @@
     else if (cmd === 'pause') v.pause();
     else if (cmd === 'toggle') { if (v.paused) v.play(); else v.pause(); }
     else if (cmd === 'back10') v.currentTime = Math.max(0, v.currentTime - 10);
+    else if (cmd === 'fwd10' && isFinite(v.duration)) {
+      // Gần hết video thì dừng trước điểm cuối 1 giây, không nhảy quá
+      v.currentTime = Math.max(v.currentTime, Math.min(v.duration - 1, v.currentTime + 10));
+    }
     setTimeout(report, 100);
   };
 })();

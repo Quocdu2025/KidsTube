@@ -450,6 +450,7 @@ class MainActivity : ComponentActivity() {
         controls.addView(bigButton("⏪") { cmd("back10"); showControls() })
         playBtn = bigButton("⏸") { cmd("toggle"); showControls() }
         controls.addView(playBtn)
+        controls.addView(bigButton("⏩") { cmd("fwd10"); showControls() })
         // Xoay ngang toàn màn hình (chạy được cả khi máy bật khóa xoay)
         fullBtn = iconButton(R.drawable.ic_fullscreen) { store.playLandscape = !store.playLandscape; applyPlayerOrientation(); showControls() }
         controls.addView(fullBtn)
@@ -460,10 +461,13 @@ class MainActivity : ComponentActivity() {
         root.addView(playerBox, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
     }
 
-    /** Điện thoại (màn hình nhỏ): nút nhỏ hơn để 4 nút vừa một hàng khi dựng dọc. */
-    private val small get() = resources.configuration.smallestScreenWidthDp < 600
-    private fun btnSize() = dp(if (small) 70 else 96)
-    private fun btnMargin() = dp(if (small) 9 else 18)
+    /** Chỗ cho mỗi nút (dp): co lại theo màn hình để 5 nút vừa một hàng khi dựng dọc. */
+    private fun btnCell(): Int {
+        val sw = resources.configuration.smallestScreenWidthDp
+        return minOf(if (sw < 600) 88 else 132, (sw - 8) / 5)
+    }
+    private fun btnMargin() = dp(btnCell()) / 12
+    private fun btnSize() = dp(btnCell()) - 2 * btnMargin()
 
     private fun roundBg() = GradientDrawable().apply {
         shape = GradientDrawable.OVAL
@@ -474,7 +478,7 @@ class MainActivity : ComponentActivity() {
     private fun bigButton(label: String, onTap: () -> Unit) = TextView(this).apply {
         text = label
         gravity = Gravity.CENTER
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, if (small) 28f else 38f)
+        setTextSize(TypedValue.COMPLEX_UNIT_PX, btnSize() * 0.4f)
         setTextColor(Color.WHITE)
         background = roundBg()
         layoutParams = LinearLayout.LayoutParams(btnSize(), btnSize()).apply {
